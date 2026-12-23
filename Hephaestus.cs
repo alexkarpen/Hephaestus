@@ -1,15 +1,13 @@
 ﻿using SPTarkov.DI.Annotations;
 using SPTarkov.Server.Core.DI;
-using SPTarkov.Server.Core.Helpers;
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Models.Spt.Config;
 using SPTarkov.Server.Core.Models.Spt.Mod;
-using SPTarkov.Server.Core.Models.Utils;
 using SPTarkov.Server.Core.Routers;
-using SPTarkov.Server.Core.Servers;
-using SPTarkov.Server.Core.Services;
 using SPTarkov.Server.Core.Utils;
 using SPTarkov.Server.Core.Utils.Cloners;
 
@@ -20,31 +18,31 @@ using Path = System.IO.Path;
 
 namespace Hephaestus;
 
-public record ModMetadata : AbstractModMetadata
+public record ModMetadata : IModMetadata
 {
-    public override string ModGuid { get; init; } = "com.alexkarpen.hephaestus";
-    public override string Name { get; init; } = "Hephaestus";
-    public override string Author { get; init; } = "alexkarpen";
-    public override List<string>? Contributors { get; init; } = ["alexkarpen"];
-    public override SemanticVersioning.Version Version { get; init; } = new("2.0.2");
-    public override SemanticVersioning.Range SptVersion { get; init; } = new("~4.0.3");
+    public string ModGuid { get; init; } = "com.alexkarpen.hephaestus";
+    public string Name { get; init; } = "Hephaestus";
+    public string Author { get; init; } = "alexkarpen";
+    public List<string>? Contributors { get; init; } = ["alexkarpen"];
+    public SemanticVersioning.Version Version { get; init; } = new("2.0.2");
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
     
     
-    public override List<string>? Incompatibilities { get; init; }
-    public override Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
-    public override string? Url { get; init; } = "https://github.com/alexkarpen/hephaestus/tree/csharp";
-    public override bool? IsBundleMod { get; init; } = false;
-    public override string? License { get; init; } = "MIT";
+    public List<string>? Incompatibilities { get; init; }
+    public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
+    public string? Url { get; init; } = "https://github.com/alexkarpen/hephaestus/tree/csharp";
+    public bool HasPrepatcher { get; init; } = false;
+    public string License { get; init; } = "MIT";
 }
 
-// This line tells the class to load right after "PostDBModLoader" occurs
-[Injectable(TypePriority = OnLoadOrder.PostDBModLoader + 1)]
+// This line tells the class to load right after "TraderRegistration" occurs
+[Injectable(TypePriority = OnLoadOrder.TraderRegistration + 1)]
 public class Hephaestus(
     ISptLogger<Hephaestus> logger,
     ModHelper modHelper,
-    DatabaseService databaseService,
     ImageRouter imageRouter,
-    ConfigServer configServer,
+    TraderConfig traderConfig,
+    RagfairConfig ragfairConfig,
     TimeUtil timeUtil,
     ICloner cloner,
     FluentTraderAssortCreator fluentAssortCreator, // This is a custom class we add for this mod, we made it injectable so it can be accessed like other classes here
@@ -53,11 +51,14 @@ public class Hephaestus(
     )
     : IOnLoad
 {
-    private readonly TraderConfig _traderConfig = configServer.GetConfig<TraderConfig>();
-    private readonly RagfairConfig _ragfairConfig = configServer.GetConfig<RagfairConfig>();
+    private readonly TraderConfig _traderConfig = traderConfig;
+    private readonly RagfairConfig _ragfairConfig = ragfairConfig;
 
-    public Task OnLoad()
+    public Task OnLoadAsync(CancellationToken cancellationToken)
     {
+        // The Harmony patches are static and can't be injected, so they reach the helper through this handle
+        HephaestusRuntime.GenerateAssort = generateAssortHelper;
+
         // A path to the mods files we use below
         var pathToMod = modHelper.GetAbsolutePathToModFolder(Assembly.GetExecutingAssembly());
 
@@ -93,4 +94,31 @@ public class Hephaestus(
     }
 }
 
+/// <summary>
+/// Gives the static Harmony patches access to the injected GenerateAssort
+/// </summary>
+public static class HephaestusRuntime
+{
+    public static GenerateAssort? GenerateAssort { get; set; }
 
+    public static void RebuildInBackground()
+    {
+        var generateAssort = GenerateAssort;
+        if (generateAssort == null)
+        {
+            return;
+        }
+
+        Task.Run(() =>
+        {
+            try
+            {
+                generateAssort.buildAssort();
+            }
+            catch (Exception exInner)
+            {
+                Console.WriteLine($"GetAssortPatch.buildAssort exception: {exInner}");
+            }
+        });
+    }
+}

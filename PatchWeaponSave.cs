@@ -19,36 +19,8 @@ public class GetAssortPatchWeaponBuild : AbstractPatch
 
     
     [PatchPostfix]
-    public static void Postfix(object __instance, SPTarkov.Server.Core.Models.Common.MongoId sessionId, SPTarkov.Server.Core.Models.Eft.PresetBuild.PresetBuildActionRequestData request)
+    public static void Postfix()
     {
-        try
-        {
-            var generateAssort = ServiceLocator.ServiceProvider.GetService<GenerateAssort>();
-            var modHelper = ServiceLocator.ServiceProvider.GetService<ModHelper>();
-
-            if (generateAssort == null || modHelper == null)
-            {
-                return;
-            }
-
-            var pathToMod = modHelper.GetAbsolutePathToModFolder(Assembly.GetExecutingAssembly());
-            var traderBase = modHelper.GetJsonDataFromFile<TraderBase>(pathToMod, "db/base.json");
-
-            Task.Run(() =>
-            {
-                try
-                {
-                    generateAssort.buildAssort();
-                }
-                catch (Exception exInner)
-                {
-                    Console.WriteLine($"GetAssortPatch.buildAssort exception: {exInner}");
-                }
-            });
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"GetAssortPatch.Postfix exception: {ex}");
-        }
+        HephaestusRuntime.RebuildInBackground();
     }
 }

@@ -2,13 +2,14 @@
 using SPTarkov.Server.Core.Controllers;
 using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Extensions;
-using SPTarkov.Server.Core.Helpers;
+using SPTarkov.Server.Core.Helpers.Profile;
+using SPTarkov.Server.Core.Helpers.Server;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Eft.Profile;
 using SPTarkov.Server.Core.Models.Enums;
-using SPTarkov.Server.Core.Servers;
-using SPTarkov.Server.Core.Services;
+using SPTarkov.Server.Core.Models.Spt.Tables;
+using SPTarkov.Server.Core.Services.Ragfair;
 using SPTarkov.Server.Core.Utils;
 using SPTarkov.Server.Core.Utils.Cloners;
 using System;
@@ -17,15 +18,14 @@ using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using static SPTarkov.Server.Core.Controllers.BuildController;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Hephaestus
 {
-    [Injectable(TypePriority = OnLoadOrder.PostDBModLoader + 1)]
+    [Injectable(TypePriority = OnLoadOrder.TraderRegistration + 1)]
     public class GenerateAssort(
             BuildController buildController,
             ICloner cloner,
-            DatabaseService databaseService,
+            TradersTable tradersTable,
             ModHelper modHelper,
             ProfileHelper profileHelper,
             RagfairPriceService ragfairPriceService, JsonUtil jsonUtil)
@@ -67,7 +67,7 @@ namespace Hephaestus
                     return;
                 }
 
-                var traders = databaseService.GetTables().Traders;
+                var traders = tradersTable;
                 var assort = NewAssort();
                 var currency = Money.EUROS;
                 if (config?.currency is not null)
@@ -105,7 +105,7 @@ namespace Hephaestus
                         continue;
                     }
                     var preItems = wb.Items;
-                    if (wb.Root is not null)
+                    if (!wb.Root.IsEmpty)
                     {
                         var pi = cloner.Clone(wb.Items)!;
                         var id = pi[0].Id;

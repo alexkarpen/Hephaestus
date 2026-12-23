@@ -2,17 +2,17 @@
 using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
-using SPTarkov.Server.Core.Models.Utils;
-using SPTarkov.Server.Core.Services;
+using SPTarkov.Common.Models.Logging;
+using SPTarkov.Server.Core.Models.Spt.Tables;
 
 namespace Hephaestus;
 
 /// <summary>
 /// We inject this class into 'AddTraderWithDynamicAssorts' to help us add items to the trader to sell
 /// </summary>
-[Injectable(TypePriority = OnLoadOrder.PostDBModLoader + 1)]
+[Injectable(TypePriority = OnLoadOrder.TraderRegistration + 1)]
 public class FluentTraderAssortCreator(
-    DatabaseService databaseService,
+    TradersTable tradersTable,
     ISptLogger<FluentTraderAssortCreator> logger)
 {
     private readonly List<Item> _itemsToSell = [];
@@ -152,7 +152,7 @@ public class FluentTraderAssortCreator(
     /// <param name="traderId">Id of trader to add assort to</param>
     public FluentTraderAssortCreator? Export(string traderId)
     {
-        var traderData = databaseService.GetTables().Traders.GetValueOrDefault(traderId);
+        var traderData = tradersTable.GetValueOrDefault(traderId);
 
         var rootItemAddedId = _itemsToSell.FirstOrDefault().Id;
         if (traderData.Assort.Items.Exists(x => x.Id == rootItemAddedId))
