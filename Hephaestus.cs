@@ -24,7 +24,7 @@ public record ModMetadata : IModMetadata
     public string Name { get; init; } = "Hephaestus";
     public string Author { get; init; } = "alexkarpen";
     public List<string>? Contributors { get; init; } = ["alexkarpen"];
-    public SemanticVersioning.Version Version { get; init; } = new("2.0.2");
+    public SemanticVersioning.Version Version { get; init; } = new("3.0.0");
     public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
     
     
